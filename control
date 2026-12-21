@@ -1,0 +1,9 @@
+Package: com.example.premiumlogo
+Name: PremiumLogo
+Version: 1.0
+Architecture: iphoneos-arm
+Description: Doi logo YouTube thanh Premium
+Maintainer: you
+Author: you
+Section: Tweaks
+Depends: mobilesubstrate
