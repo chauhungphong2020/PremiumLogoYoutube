@@ -1,7 +1,4 @@
 #import <UIKit/UIKit.h>
-#import <objc/runtime.h>
-#import <string.h>
-#import <strings.h>
 
 static UIWindow *keyWin(void) {
     for (UIScene *s in UIApplication.sharedApplication.connectedScenes) {
@@ -14,40 +11,60 @@ static UIWindow *keyWin(void) {
     return nil;
 }
 
-static void walk(UIView *v, int depth, NSMutableString *out, int *count) {
-    if (*count >= 25 || depth > 16) return;
-    CGRect r = [v convertRect:v.bounds toView:nil];
-    if (r.origin.x < 130 && r.origin.y > 30 && r.origin.y < 110 &&
-        r.size.width > 15 && r.size.width < 250 && r.size.height < 80) {
-        [out appendFormat:@"%d %@ %.0fx%.0f @%.0f,%.0f\n", depth,
-            NSStringFromClass(v.class), r.size.width, r.size.height,
-            r.origin.x, r.origin.y];
-        (*count)++;
-    }
-    for (UIView *s in v.subviews) walk(s, depth + 1, out, count);
+static UIImage *logoImage(BOOL dark) {
+    static UIImage *imgs[2];
+    int i = dark ? 1 : 0;
+    if (imgs[i]) return imgs[i];
+
+    UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat preferredFormat];
+    f.opaque = NO;
+    UIGraphicsImageRenderer *r =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(122, 48) format:f];
+
+    UIImage *img = [r imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGRect icon = CGRectMake(15, 14.5, 28, 19.5);
+        [[UIColor colorWithRed:0.93 green:0.20 blue:0.25 alpha:1] setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:icon cornerRadius:5.5] fill];
+
+        [[UIColor whiteColor] setFill];
+        CGFloat cx = CGRectGetMidX(icon), cy = CGRectGetMidY(icon);
+        UIBezierPath *tri = [UIBezierPath bezierPath];
+        [tri moveToPoint:CGPointMake(cx - 3.5, cy - 5)];
+        [tri addLineToPoint:CGPointMake(cx + 5.5, cy)];
+        [tri addLineToPoint:CGPointMake(cx - 3.5, cy + 5)];
+        [tri closePath];
+        [tri fill];
+
+        NSDictionary *attr = @{
+            NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold],
+            NSForegroundColorAttributeName: dark ? UIColor.whiteColor : UIColor.blackColor,
+            NSKernAttributeName: @(-0.5)
+        };
+        NSString *t = @"Premium";
+        CGSize ts = [t sizeWithAttributes:attr];
+        [t drawAtPoint:CGPointMake(48, 24 - ts.height / 2) withAttributes:attr];
+    }];
+    imgs[i] = [img imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    return imgs[i];
 }
 
-static NSString *dump(void) {
-    NSMutableString *out = [NSMutableString string];
-    [out appendString:@"== CLASS co 'logo' ==\n"];
-    int n = objc_getClassList(NULL, 0);
-    Class *list = (Class *)malloc(sizeof(Class) * n);
-    n = objc_getClassList(list, n);
-    int c = 0;
-    for (int i = 0; i < n && c < 25; i++) {
-        const char *nm = class_getName(list[i]);
-        if (strcasestr(nm, "logo") && nm[0] != '_' &&
-            strncmp(nm, "UI", 2) && strncmp(nm, "NS", 2)) {
-            [out appendFormat:@"%s\n", nm];
-            c++;
+static void scan(UIView *v, int depth) {
+    if (depth > 24) return;
+    if ([v isKindOfClass:UIImageView.class]) {
+        CGRect r = [v convertRect:v.bounds toView:nil];
+        if (fabs(r.origin.x) <= 4 && r.origin.y > 20 && r.origin.y < 120 &&
+            r.size.width > 110 && r.size.width < 135 &&
+            r.size.height > 40 && r.size.height < 56) {
+            UIImageView *iv = (UIImageView *)v;
+            BOOL dark = v.traitCollection.userInterfaceStyle != UIUserInterfaceStyleLight;
+            UIImage *img = logoImage(dark);
+            if (iv.image != img) {
+                iv.contentMode = UIViewContentModeScaleAspectFit;
+                iv.image = img;
+            }
         }
     }
-    free(list);
-    [out appendString:@"== VIEW goc tren trai ==\n"];
-    int count = 0;
-    UIWindow *w = keyWin();
-    if (w) walk(w, 0, out, &count);
-    return out;
+    for (UIView *s in v.subviews) scan(s, depth + 1);
 }
 
 %ctor {
@@ -57,20 +74,10 @@ static NSString *dump(void) {
         usingBlock:^(NSNotification *n) {
         static dispatch_once_t once;
         dispatch_once(&once, ^{
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC),
-                           dispatch_get_main_queue(), ^{
-                NSString *msg = dump();
-                UIPasteboard.generalPasteboard.string = msg;
-                UIAlertController *a = [UIAlertController
-                    alertControllerWithTitle:@"Dump (da copy)"
-                    message:msg
-                    preferredStyle:UIAlertControllerStyleAlert];
-                [a addAction:[UIAlertAction actionWithTitle:@"OK"
-                    style:UIAlertActionStyleDefault handler:nil]];
-                UIViewController *vc = keyWin().rootViewController;
-                while (vc.presentedViewController) vc = vc.presentedViewController;
-                [vc presentViewController:a animated:YES completion:nil];
-            });
+            [NSTimer scheduledTimerWithTimeInterval:0.4 repeats:YES block:^(NSTimer *t) {
+                UIWindow *w = keyWin();
+                if (w) scan(w, 0);
+            }];
         });
     }];
 }
