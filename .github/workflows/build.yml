@@ -1,0 +1,28 @@
+name: Build dylib
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PremiumLogo
+
+      - uses: actions/checkout@v4
+        with:
+          repository: PoomSmart/YouTubeHeader
+          path: YouTubeHeader
+
+      - uses: Randomblock1/theos-action@v1
+
+      - name: Build
+        working-directory: PremiumLogo
+        run: make FINALPACKAGE=1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PremiumLogo-dylib
+          path: PremiumLogo/.theos/obj/**/PremiumLogo.dylib
