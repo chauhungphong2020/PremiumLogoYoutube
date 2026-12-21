@@ -1,12 +1,20 @@
 #import <Foundation/Foundation.h>
-#import <YouTubeHeader/YTHeaderLogoController.h>
-#import <YouTubeHeader/YTITopbarLogoRenderer.h>
-#import <YouTubeHeader/YTIIcon.h>
+
+@interface YTIIcon : NSObject
+@property (nonatomic, assign, readwrite) int iconType;
+@end
+
+@interface YTITopbarLogoRenderer : NSObject
+@property (nonatomic, strong, readwrite) YTIIcon *iconImage;
+@end
+
+@interface YTHeaderLogoController : NSObject
+- (void)setTopbarLogoRenderer:(YTITopbarLogoRenderer *)renderer;
+@end
 
 %hook YTHeaderLogoController
 - (void)setTopbarLogoRenderer:(YTITopbarLogoRenderer *)renderer {
-    YTIIcon *icon = renderer.iconImage;
-    icon.iconType = 537;
+    renderer.iconImage.iconType = 537;
     %orig;
 }
 %end
