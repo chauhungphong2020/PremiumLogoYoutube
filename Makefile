@@ -4,6 +4,6 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = PremiumLogo
 PremiumLogo_FILES = Tweak.x
-PremiumLogo_CFLAGS = -fobjc-arc -I../YouTubeHeader
+PremiumLogo_CFLAGS = -fobjc-arc -I..
 
 include $(THEOS_MAKE_PATH)/tweak.mk
